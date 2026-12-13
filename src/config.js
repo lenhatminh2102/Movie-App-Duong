@@ -36,7 +36,7 @@ const PROVIDERS = {
     name: 'NguonC',
     prefix: 'nc_',
     apiUrl: process.env.NGUONC_API_URL || 'https://phim.nguonc.com/api',
-    apiFallbacks: ['https://nguonc.com/api'],
+    apiFallbacks: ['https://phim.nguonc.com/api', 'https://nguonc.com/api'],
     siteUrl: 'https://phim.nguonc.com',
     referer: 'https://phim.nguonc.com/',
     enabled: ENABLED_LIST ? ENABLED_LIST.includes('nguonc') : true,

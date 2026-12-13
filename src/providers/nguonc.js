@@ -37,16 +37,17 @@ function toMetaItem(it) {
 }
 
 class NguoncProvider extends BaseProvider {
-  async request(url, opts = {}) {
-    // thử domain chính, lỗi thì thử domain dự phòng
-    let data = await getJson(url, { headers: this.headers, ...opts });
-    if (data) return data;
-    for (const fb of this.cfg.apiFallbacks || []) {
-      if (!url.startsWith(this.cfg.apiUrl)) break;
-      data = await getJson(url.replace(this.cfg.apiUrl, fb), { headers: this.headers, ...opts });
-      if (data) return data;
+  async request(url, { accept = Boolean, ...opts } = {}) {
+    const fallbackUrls = url.startsWith(this.cfg.apiUrl)
+      ? (this.cfg.apiFallbacks || []).map(base => url.replace(this.cfg.apiUrl, base))
+      : [];
+    let response = null;
+    for (const candidate of new Set([url, ...fallbackUrls])) {
+      const data = await getJson(candidate, { headers: this.headers, ...opts });
+      if (accept(data)) return data;
+      response ??= data;
     }
-    return null;
+    return response;
   }
 
   toMeta(it) {
@@ -65,7 +66,9 @@ class NguoncProvider extends BaseProvider {
   async search(q) {
     if (!q) return [];
     return cached(`nc:search:${q}`, 10 * 60 * 1000, async () => {
-      const data = await this.request(`${this.cfg.apiUrl}/films/search?keyword=${encodeURIComponent(q)}&page=1`);
+      const data = await this.request(`${this.cfg.apiUrl}/films/search?keyword=${encodeURIComponent(q)}&page=1`, {
+        accept: result => Array.isArray(result?.items) && result.items.length > 0
+      });
       const items = (data && data.items) || [];
       return items.map(toMetaItem);
     });
