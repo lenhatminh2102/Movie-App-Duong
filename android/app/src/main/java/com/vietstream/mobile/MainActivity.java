@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
     if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
       listenForMovie();
     } else {
-      finishVoiceSearch("", "Hãy bật quyền mic cho CPMV Play rồi thử lại.");
+      finishVoiceSearch("", "Hãy bật quyền mic cho LNM Play rồi thử lại.");
     }
   }
 
@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
           web.postDelayed(() -> web.loadUrl(APP_URL), 3000);
         } else {
           new AlertDialog.Builder(MainActivity.this)
-            .setTitle("Không kết nối được CPMV Play")
+            .setTitle("Không kết nối được LNM Play")
             .setMessage("Kiểm tra mạng rồi thử lại.")
             .setPositiveButton("Thử lại", (dialog, which) -> {
               retryCount = 0;

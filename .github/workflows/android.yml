@@ -26,12 +26,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CPMV-Play-debug-apk
+          name: LNM-Play-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CPMV-Play-unsigned-apk
+          name: LNM-Play-unsigned-apk
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error

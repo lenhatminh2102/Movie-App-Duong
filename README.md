@@ -2,13 +2,13 @@
 
 ## Movie App: web, PWA và Android
 
-Mở [CPMV Play](https://movie-app-vietstream.onrender.com/app) để xem trực tiếp. Trên Android, mở bằng Chrome rồi chọn **Cài app**. Trên iPhone, mở bằng Safari rồi chọn **Chia sẻ → Thêm vào Màn hình chính**. PWA đã cài nhận giao diện web mới khi mở lại có mạng.
+Mở [LNM Play](https://movie-app-vietstream.onrender.com/app) để xem trực tiếp. Trên Android, mở bằng Chrome rồi chọn **Cài app**. Trên iPhone, mở bằng Safari rồi chọn **Chia sẻ → Thêm vào Màn hình chính**. PWA đã cài nhận giao diện web mới khi mở lại có mạng.
 
 Tab **Tìm kiếm** có nút mic trên trình duyệt hỗ trợ nhận dạng giọng nói. APK Android từ 2.0 dùng trình nhận dạng giọng nói của thiết bị. Logo và biểu tượng PWA được tạo khi build web. Tên và biểu tượng của APK trên màn hình chính cập nhật khi cài bản Android mới.
 
-[Tải APK CPMV Play 2.0](https://github.com/vin371/Movie-App/releases/download/v2.0/CPMV-Play-2.0.apk). Bản này cài song song với VietStream cũ. Trong app cũ, mở **Thêm → Sao lưu dữ liệu → Sao chép dữ liệu**. Trong CPMV Play, mở cùng mục, dán mã và chọn **Khôi phục** để chuyển tủ phim và lịch sử xem.
+[Tải APK 2.0 từ repo gốc](https://github.com/vin371/Movie-App/releases/download/v2.0/CPMV-Play-2.0.apk). Bản này cài song song với VietStream cũ. Trong app cũ, mở **Thêm → Sao lưu dữ liệu → Sao chép dữ liệu**. Trong LNM Play, mở cùng mục, dán mã và chọn **Khôi phục** để chuyển tủ phim và lịch sử xem.
 
-APK Android đã cài cũng tải giao diện từ cùng địa chỉ Render. Các thay đổi giao diện và API không yêu cầu cài lại APK. Nếu sửa mã native trong **android/**, workflow **Build Android APK** có thể chạy thủ công để tạo bản debug phục vụ kiểm thử.
+APK Android đã cài cũng tải giao diện từ cùng địa chỉ Render. Các thay đổi giao diện và API không yêu cầu cài lại APK. Nếu sửa mã native trong **android/**, chạy workflow **Build Android APK** để tạo bản debug mang tên LNM Play.
 
 ### GitHub Actions và Render
 
@@ -17,7 +17,7 @@ Giao diện web dùng Button, Pressable và Icon từ gluestack-ui. Chạy **npm
 GitHub Actions chạy kiểm tra cú pháp, kiểm thử phát phim và kiểm tra các điểm truy cập web trên PR hoặc khi push lên **main**. Render tự triển khai nhánh **main** sau khi các kiểm tra GitHub thành công. Web Service và PWA dùng cùng máy chủ Node.js với API.
 
 - Dịch vụ quản lý qua Blueprint đọc **autoDeployTrigger: checksPass** từ **render.yaml**.
-- Với Web Service tạo thủ công, liên kết **vin371/Movie-App** nhánh **main** và đặt **Settings → Auto-Deploy → After CI Checks Pass**. Dùng build command **npm ci && npm run build**, start command **node server.js** và health check path **/manifest.json**.
+- Với Web Service tạo thủ công, liên kết **lenhatminh2102/Movie-App-Duong** nhánh **main** và đặt **Settings → Auto-Deploy → After CI Checks Pass**. Dùng build command **npm ci && npm run build**, start command **node server.js** và health check path **/manifest.json**.
 
 Phần API/addon ban đầu dựa trên dự án `henryhnguy/vietstream-nuvio-addon`; giao diện web và phần Android được bổ sung trong repo này.
 

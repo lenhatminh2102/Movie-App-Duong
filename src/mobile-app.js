@@ -608,7 +608,7 @@ function startVoiceSearch(button) {
     status.hidden = !text;
   }
   if (!bridge && !Speech) {
-    message('Bạn có thể đọc tên phim bằng mic trên bàn phím hoặc mở CPMV Play bằng Chrome.');
+    message('Bạn có thể đọc tên phim bằng mic trên bàn phím hoặc mở LNM Play bằng Chrome.');
     input.focus();
     return;
   }

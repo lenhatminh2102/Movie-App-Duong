@@ -33,10 +33,10 @@ const iconDirectory = path.join(output, 'pwa');
 mkdirSync(iconDirectory, { recursive: true });
 writeFileSync(path.join(output, 'favicon.svg'), brandIcon());
 for (const [file, width, maskable] of [
-  ['cpmv-180.png', 180, true], ['cpmv-192.png', 192, false],
-  ['cpmv-512.png', 512, false], ['cpmv-maskable-512.png', 512, true]
+  ['lnm-180.png', 180, true], ['lnm-192.png', 192, false],
+  ['lnm-512.png', 512, false], ['lnm-maskable-512.png', 512, true]
 ]) {
   const renderer = new Resvg(brandIcon({ maskable }), { fitTo: { mode: 'width', value: width } });
   writeFileSync(path.join(iconDirectory, file), renderer.render().asPng());
 }
-console.log('Built CPMV Play web UI with Gluestack Button, Pressable and Icon.');
+console.log('Built LNM Play web UI with Gluestack Button, Pressable and Icon.');
