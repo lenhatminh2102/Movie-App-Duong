@@ -705,7 +705,9 @@ async function runSearch(query) {
     ['movie', 'kkphim-phim-le'],
     ['series', 'kkphim-phim-bo'],
     ['movie', 'phim4k-phim-le'],
-    ['movie', 'nguonc-phim-le']
+    ['movie', 'nguonc-phim-le'],
+    ['movie', 'vnstream-moi'],
+    ['series', 'vnstream-bo']
   ];
   
   const actorSearch = api(`/api/actor-search?q=${encodeURIComponent(query)}`)
