@@ -5,6 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { CONFIG, PROVIDERS } = require('./config');
 const cinemeta = require('./cinemeta');
+const { searchActorMovies } = require('./actor-search');
 const { cached, getJson, normTitle } = require('./utils');
 const { router: hlsRouter, getBaseUrl, b64e } = require('./hls-proxy');
 const { buildManifest, enabledProviders } = require('./manifest');
@@ -125,6 +126,15 @@ async function alternateMovieStreams(provider, slug) {
 
 router.get('/manifest.json', (req, res) => {
   res.json(buildManifest(getBaseUrl(req)));
+});
+
+router.get('/api/actor-search', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (query.length < 2 || query.length > 100) return res.json({ metas: [] });
+  const sources = [providers.kkphim, providers.phim4k, providers.nguonc].filter(Boolean);
+  const metas = await searchActorMovies(query, sources);
+  if (!metas) return res.status(502).json({ metas: [] });
+  res.json({ metas });
 });
 
 router.get('/logo.svg', (req, res) => {

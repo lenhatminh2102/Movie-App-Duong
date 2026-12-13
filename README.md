@@ -6,6 +6,8 @@ Mở [LNM Play](https://movie-app-vietstream.onrender.com/app) để xem trực 
 
 Tab **Tìm kiếm** có nút mic trên trình duyệt hỗ trợ nhận dạng giọng nói. APK Android từ 2.0 dùng trình nhận dạng giọng nói của thiết bị. Logo và biểu tượng PWA được tạo khi build web. Tên và biểu tượng của APK trên màn hình chính cập nhật khi cài bản Android mới.
 
+Ô tìm kiếm nhận tên phim hoặc tên diễn viên. Để mở rộng kết quả theo diễn viên, thêm biến môi trường `TMDB_READ_TOKEN` bằng **API Read Access Token** trong [cài đặt API của TMDB](https://www.themoviedb.org/settings/api). Trên Render, đặt biến ở mục **Environment** của Web Service. App đối chiếu phim từ TMDB với các nguồn phát và hiện danh sách diễn viên ở trang chi tiết khi có dữ liệu.
+
 [Tải APK 2.0 từ repo gốc](https://github.com/vin371/Movie-App/releases/download/v2.0/CPMV-Play-2.0.apk). Bản này cài song song với VietStream cũ. Trong app cũ, mở **Thêm → Sao lưu dữ liệu → Sao chép dữ liệu**. Trong LNM Play, mở cùng mục, dán mã và chọn **Khôi phục** để chuyển tủ phim và lịch sử xem.
 
 APK Android đã cài cũng tải giao diện từ cùng địa chỉ Render. Các thay đổi giao diện và API không yêu cầu cài lại APK. Nếu sửa mã native trong **android/**, chạy workflow **Build Android APK** để tạo bản debug mang tên LNM Play.

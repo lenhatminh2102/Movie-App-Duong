@@ -246,6 +246,9 @@ button .icon { width: 18px; height: 18px; }
 .synopsis-toggle { width: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 700; }
 .synopsis-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .synopsis .description { margin: 0 0 16px; }
+.cast-list { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.cast-list h2 { margin: 0 0 5px; font-size: 14px; }
+.cast-list p { margin: 0; }
 
 .search-control {
   display: flex;
@@ -598,6 +601,9 @@ button .icon { width: 18px; height: 18px; }
 .more-tabs { display: grid; gap: 7px; }
 .more-tabs .row-button { justify-content: flex-start; min-height: 48px; }
 .more-tabs .row-button.active { background: var(--accent-surface); border-color: var(--accent); }
+.credits { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.credits h3 { margin: 0 0 6px; font-size: 13px; }
+.credits p { margin: 4px 0 0; }
 .data-entry { width: 100%; min-height: 48px; justify-content: flex-start; margin-top: 7px; }
 .data-dialog p { color: var(--muted); font-size: 13px; line-height: 1.6; }
 .data-dialog textarea {

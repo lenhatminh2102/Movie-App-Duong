@@ -565,7 +565,7 @@ function search(push = true) {
       <h1 class="page-title">Tìm kiếm</h1>
       <div class="search-control">
         ${icon('search')}
-        <input type="search" class="search-input" id="search-box" aria-label="Tên phim" placeholder="Nhập tên phim…" autocomplete="off" value="${escapeHtml(prevQuery)}">
+        <input type="search" class="search-input" id="search-box" aria-label="Tên phim hoặc diễn viên" placeholder="Tên phim hoặc diễn viên…" autocomplete="off" value="${escapeHtml(prevQuery)}">
         <ui-pressable type="button" class="icon-button clear-search" data-action="search-clear" aria-label="Xóa tìm kiếm">${icon('clear')}</ui-pressable>
         <ui-pressable type="button" class="icon-button voice-button" data-action="voice-search" aria-label="Tìm phim bằng giọng nói" aria-pressed="false">${icon('mic')}</ui-pressable>
       </div>
@@ -679,12 +679,13 @@ async function runSearch(query) {
   writeStored('vietstream-search', query);
   const output = document.getElementById('search-results');
   if (!output) return;
+  const request = state.searchRequest = (state.searchRequest || 0) + 1;
   if (!query) {
     state.searchResults = [];
     output.innerHTML = '';
     return;
   }
-  output.innerHTML = loading('Đang tìm phim…');
+  output.innerHTML = loading('Đang tìm kiếm…');
   
   const configs = [
     ['movie', 'kkphim-phim-le'],
@@ -693,29 +694,44 @@ async function runSearch(query) {
     ['movie', 'nguonc-phim-le']
   ];
   
-  try {
-    const results = await Promise.all(configs.map(async ([type, id]) => {
-      try {
-        return (await api(`/catalog/${type}/${id}/search=${encodeURIComponent(query)}.json`)).metas || [];
-      } catch {
-        return [];
-      }
-    }));
+  const actorSearch = api(`/api/actor-search?q=${encodeURIComponent(query)}`)
+    .then(result => result.metas || []).catch(() => []);
+  const results = await Promise.all(configs.map(async ([type, id]) => {
+    try {
+      return (await api(`/catalog/${type}/${id}/search=${encodeURIComponent(query)}.json`)).metas || [];
+    } catch {
+      return [];
+    }
+  }));
 
-    if (!output.isConnected || document.getElementById('search-box')?.value.trim() !== query) return;
-    
+  function isCurrent() {
+    return output.isConnected && request === state.searchRequest
+      && document.getElementById('search-box')?.value.trim() === query;
+  }
+
+  function showResults(results, complete) {
     const map = new Map();
-    results.flat().forEach(item => {
+    results.forEach(item => {
       if (!map.has(item.id)) map.set(item.id, item);
     });
     const items = Array.from(map.values());
 
-    state.searchResultQuery = query;
+    state.searchResultQuery = complete ? query : undefined;
     state.searchResults = items;
-    state.items.push(...items);
-    output.innerHTML = items.length ? searchResults(items) : '<div class="empty">Không tìm thấy phim phù hợp. Hãy thử tên khác.</div>';
-  } catch {
-    output.innerHTML = '<div class="empty">Lỗi kết nối khi tìm kiếm. Vui lòng thử lại.</div>';
+    const knownIds = new Set(state.items.map(item => item.id));
+    state.items.push(...items.filter(item => !knownIds.has(item.id)));
+    output.innerHTML = items.length ? searchResults(items) : '<div class="empty">Không tìm thấy phim phù hợp. Hãy thử tên phim hoặc diễn viên khác.</div>';
+  }
+
+  if (!isCurrent()) return;
+  const titles = results.flat();
+  if (titles.length) showResults(titles, false);
+  const actors = await actorSearch;
+  if (!isCurrent()) return;
+  if (actors.some(item => !titles.some(title => title.id === item.id)) || !titles.length) {
+    showResults([...titles, ...actors], true);
+  } else {
+    state.searchResultQuery = query;
   }
 }
 
@@ -732,6 +748,7 @@ async function detail(type, id, push = true) {
     state.lastDetail = { type: m.type, id };
     const showEpisodes = hasEpisodePicker(m);
     const inLibrary = saved().some(x => x.id === m.id);
+    const cast = Array.isArray(m.cast) ? [...new Set(m.cast.filter(name => typeof name === 'string').map(name => name.trim()).filter(Boolean))] : [];
     app.innerHTML = `
       <div class="page detail-page">
         <ui-button class="back" data-action="back">${icon('back')}Quay lại</ui-button>
@@ -753,6 +770,10 @@ async function detail(type, id, push = true) {
         ${m.description ? `<section class="synopsis">
           <ui-pressable class="synopsis-toggle" data-action="disclosure" aria-expanded="false" aria-controls="synopsis-text">Nội dung ${icon('down')}</ui-pressable>
           <p class="description" id="synopsis-text" hidden>${escapeHtml(m.description)}</p>
+        </section>` : ''}
+        ${cast.length ? `<section class="cast-list" aria-labelledby="cast-title">
+          <h2 id="cast-title">Diễn viên</h2>
+          <p class="description">${cast.map(escapeHtml).join(', ')}</p>
         </section>` : ''}
         ${showEpisodes ? '<section id="episode-browser"></section>' : ''}
       </div>

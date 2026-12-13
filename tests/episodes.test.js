@@ -43,6 +43,39 @@ test('search text survives state recreation including clearing', () => {
   assert.equal(f.run(`readStored('vietstream-search', 'fallback')`), '');
 });
 
+test('search merges actor films with title results and keeps each movie card once', async () => {
+  const f = fixture();
+  f.run(`
+    document.getElementById('search-box').value = 'Thành Long';
+    document.getElementById('search-results').isConnected = true;
+    const title = { id: 'kk_first', type: 'movie', name: 'Phim đầu' };
+    globalThis.fetch = async path => ({ ok: true, json: async () => ({
+      metas: path.startsWith('/api/actor-search')
+        ? [title, { id: 'kk_actor', type: 'movie', name: 'Phim của diễn viên' }]
+        : [title]
+    }) });
+  `);
+  await f.run(`runSearch('Thành Long')`);
+  const html = f.elements.get('search-results').innerHTML;
+  assert.equal((html.match(/data-id="kk_first"/g) || []).length, 1);
+  assert.match(html, /data-id="kk_actor"[^]*Phim của diễn viên/);
+});
+
+test('film detail renders available cast once with escaped names and hides missing cast', async () => {
+  const f = fixture();
+  f.run(`
+    let cast = [' Diễn viên A ', '', 'Diễn viên A', 'B < C'];
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({
+      meta: { id: 'film', type: 'movie', name: 'Phim thử', cast }
+    }) });
+    prepareAudioPicker = () => {};
+  `);
+  await f.run(`detail('movie', 'film')`);
+  assert.match(f.elements.get('app-content').innerHTML, /Diễn viên<\/h2>\s*<p class="description">Diễn viên A, B &lt; C<\/p>/);
+  await f.run(`cast = undefined; detail('movie', 'film');`);
+  assert.doesNotMatch(f.elements.get('app-content').innerHTML, /cast-title/);
+});
+
 test('voice search requests Vietnamese speech and submits the transcript as a movie query', () => {
   const f = fixture();
   let recognition;

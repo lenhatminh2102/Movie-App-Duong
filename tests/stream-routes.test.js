@@ -63,3 +63,45 @@ test('movie backup route skips wrong editions and returns the matching alternate
   assert.deepEqual(lookups, ['matching']);
   assert.equal(streams[0].name, 'Phim4K · Vietsub');
 });
+
+test('actor search returns playable provider cards and rejects wrong year and type', async t => {
+  const previousToken = process.env.TMDB_READ_TOKEN;
+  delete process.env.TMDB_READ_TOKEN;
+  t.after(() => {
+    if (previousToken === undefined) delete process.env.TMDB_READ_TOKEN;
+    else process.env.TMDB_READ_TOKEN = previousToken;
+  });
+  const requests = [];
+  const fetchLocal = global.fetch;
+  t.mock.method(global, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname !== 'api.themoviedb.org') return fetchLocal(input, options);
+    requests.push({ path: url.pathname, query: url.searchParams.get('query'), authorization: options.headers.Authorization });
+    if (url.pathname === '/3/search/person') return Response.json({ results: [{ id: 21, name: 'Diễn viên A' }] });
+    return Response.json({ cast: [
+      { id: 1, media_type: 'movie', title: 'Action Film', release_date: '2024-06-01', popularity: 12 },
+      { id: 2, media_type: 'tv', name: 'Missing Show', first_air_date: '2019-01-01' }
+    ] });
+  });
+  t.mock.method(KKphimProvider.prototype, 'search', async title => title === 'Action Film' ? [
+    { slug: 'old-version', name: 'Action Film', type: 'movie', year: 1990 },
+    { slug: 'wrong-type', name: 'Action Film', type: 'series', year: 2024 },
+    { slug: 'action-film', name: 'Phim hành động', originalName: 'Action Film', type: 'movie', year: 2024 }
+  ] : []);
+  t.mock.method(Phim4kProvider.prototype, 'search', async () => []);
+
+  const server = express().use(require('../src/routes')).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const search = `http://127.0.0.1:${server.address().port}/api/actor-search?q=${encodeURIComponent('Diễn viên A')}`;
+  assert.deepEqual(await fetch(search).then(response => response.json()), { metas: [] });
+  assert.equal(requests.length, 0);
+
+  process.env.TMDB_READ_TOKEN = 'mock-token';
+  const { metas } = await fetch(search).then(response => response.json());
+  assert.deepEqual(metas.map(movie => [movie.id, movie.type, movie.name]), [['kk_action-film', 'movie', 'Phim hành động']]);
+  assert.deepEqual(requests, [
+    { path: '/3/search/person', query: 'Diễn viên A', authorization: 'Bearer mock-token' },
+    { path: '/3/person/21/combined_credits', query: null, authorization: 'Bearer mock-token' }
+  ]);
+});
