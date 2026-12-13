@@ -1,5 +1,5 @@
-const CACHE = 'vietstream-shell-v4';
-const SHELL = ['/app', '/mobile-app.css', '/mobile-app.js', '/pwa/install.js'];
+const CACHE = 'vietstream-shell-v5';
+const SHELL = ['/app', '/mobile-app.css', '/mobile-app.js', '/pwa/install.js', '/favicon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

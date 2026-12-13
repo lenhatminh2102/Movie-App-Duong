@@ -30,7 +30,8 @@ test('10,000 episodes render only 25; saved episode opens its correct page and s
   assert.match(html, /data-index="395" aria-pressed="true"/);
   assert.match(html, /Xem tiếp: Tập 9876/);
   f.run('renderEpisodes(999999)');
-  assert.equal(f.run('state.episodePage'), 399);
+  assert.match(f.elements.get('episode-browser').innerHTML, /data-index="399" aria-pressed="true"/);
+  assert.doesNotMatch(html, /data-action="episode-(prev|next)"/);
 });
 
 test('search text survives state recreation including clearing', () => {
@@ -127,6 +128,8 @@ test('a movie version opens the player flow immediately without an episode picke
   f.run(`state.view = 'detail'; state.current = {id:'film', type:'movie', audioVersions:[{name:'Vietsub', videos:[{id:'full'}]}]}; calls = []; streams = (...args) => calls.push(args);`);
   await f.run('prepareAudioPicker(state.current)');
   assert.match(f.elements.get('audio-picker').innerHTML, /data-mode="Vietsub"/);
+  assert.match(f.elements.get('audio-picker').innerHTML, /Xem Vietsub/);
+  assert.doesNotMatch(f.elements.get('audio-picker').innerHTML, /class="audio-menu"/);
   assert.equal(f.elements.has('episode-browser'), false);
   f.run("selectAudio('Vietsub')");
   assert.equal(JSON.stringify(f.run('calls')), '[["film",true,true]]');

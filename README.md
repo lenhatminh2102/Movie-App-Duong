@@ -2,7 +2,7 @@
 
 ## Movie App: web, PWA và Android
 
-Mở [VietStream](https://movie-app-vietstream.onrender.com/app) để xem trực tiếp. Trên Android, mở bằng Chrome rồi chọn **Cài app**. Trên iPhone, mở bằng Safari rồi chọn **Chia sẻ → Thêm vào Màn hình chính**. PWA đã cài nhận giao diện web mới khi mở lại có mạng.
+Mở [CPMV Play](https://movie-app-vietstream.onrender.com/app) để xem trực tiếp. Trên Android, mở bằng Chrome rồi chọn **Cài app**. Trên iPhone, mở bằng Safari rồi chọn **Chia sẻ → Thêm vào Màn hình chính**. PWA đã cài nhận giao diện web mới khi mở lại có mạng.
 
 APK Android đã cài cũng tải giao diện từ cùng địa chỉ Render. Các thay đổi giao diện và API không yêu cầu cài lại APK. Nếu sửa mã native trong **android/**, workflow **Build Android APK** có thể chạy thủ công để tạo bản debug phục vụ kiểm thử.
 

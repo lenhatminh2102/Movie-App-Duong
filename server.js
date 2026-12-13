@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 app.use(cors({ origin: true }));
 // Revalidate the remotely served UI so installed WebViews receive web updates.
 app.use((req, res, next) => {
-  if (['/app', '/app/1', '/mobile-app.js', '/mobile-app.css', '/pwa/install.js', '/pwa/manifest.webmanifest'].includes(req.path)) {
+  if (['/app', '/app/1', '/mobile-app.js', '/mobile-app.css', '/favicon.svg', '/pwa/install.js', '/pwa/manifest.webmanifest'].includes(req.path)) {
     res.set('Cache-Control', 'no-cache, must-revalidate');
   }
   next();
@@ -23,7 +23,7 @@ app.get('/sw.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'public/sw.js'));
 });
 app.get('/hls.min.js', (req, res) => res.sendFile(require.resolve('hls.js/dist/hls.min.js')));
-app.get('/favicon.svg', (req, res) => res.sendFile(path.join(__dirname, 'nuvio-plugin/logo.svg')));
+app.get('/favicon.svg', (req, res) => res.sendFile(path.join(web, 'favicon.svg')));
 app.get('/download/VietStream.apk', (req, res) =>
   res.download(path.join(__dirname, 'downloads/VietStream-v1.5-debug.apk'), 'VietStream.apk'));
 app.get('/download/VietStream-v1.2-debug.apk', (req, res) => res.redirect(302, '/download/VietStream.apk'));

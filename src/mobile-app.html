@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c0b12">
-  <title>VietStream</title>
+  <title>CPMV Play</title>
   <link rel="manifest" href="/pwa/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="VietStream">
+  <meta name="apple-mobile-web-app-title" content="CPMV Play">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,9 +22,9 @@
   <!-- ui-icons -->
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#home" aria-label="VietStream · Trang chủ">
+      <a class="brand" href="#home" aria-label="CPMV Play · Trang chủ">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></span>
-        <span>Viet<span class="brand-accent">Stream</span></span>
+        <span>CPMV <span class="brand-accent">Play</span></span>
       </a>
       <nav class="desktop-nav" aria-label="Điều hướng chính">
         <ui-pressable data-view="home">Khám phá</ui-pressable>
@@ -34,25 +34,22 @@
         <ui-pressable data-view="library">Tủ phim</ui-pressable>
       </nav>
       <div class="header-actions">
-        <ui-pressable class="icon-button install-button" id="install-app" type="button" aria-label="Cài VietStream" title="Cài VietStream" hidden>
+        <ui-pressable class="icon-button install-button" id="install-app" type="button" aria-label="Cài CPMV Play" title="Cài CPMV Play" hidden>
           <svg class="icon" aria-hidden="true"><use href="#icon-install"/></svg><span>Cài app</span>
-        </ui-pressable>
-        <ui-pressable class="icon-button" id="header-search" type="button" aria-label="Tìm kiếm">
-          <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
         </ui-pressable>
       </div>
     </div>
   </header>
   <main id="app-content"></main>
   <nav class="bottom-nav" aria-label="Điều hướng chính">
-    <ui-pressable data-view="home"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Khám phá</ui-pressable>
-    <ui-pressable data-view="new"><svg class="icon" aria-hidden="true"><use href="#icon-new"/></svg>Phim mới</ui-pressable>
-    <ui-pressable data-view="series"><svg class="icon" aria-hidden="true"><use href="#icon-series"/></svg>Phim bộ</ui-pressable>
-    <ui-pressable data-view="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>Tìm kiếm</ui-pressable>
-    <ui-pressable data-view="library"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg>Tủ phim</ui-pressable>
+    <ui-pressable data-view="home"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></span>Khám phá</ui-pressable>
+    <ui-pressable data-view="new"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-new"/></svg></span>Phim mới</ui-pressable>
+    <ui-pressable class="nav-search" data-view="search"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>Tìm kiếm</ui-pressable>
+    <ui-pressable data-view="series"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-series"/></svg></span>Phim bộ</ui-pressable>
+    <ui-pressable data-view="library"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg><span id="library-count" class="library-count" aria-hidden="true" hidden></span></span>Tủ phim</ui-pressable>
   </nav>
   <aside class="install-tip" id="install-tip" aria-labelledby="install-title" hidden>
-    <strong id="install-title">Cài VietStream</strong>
+    <strong id="install-title">Cài CPMV Play</strong>
     <p id="install-guide"></p>
     <ui-button class="secondary" id="install-close" type="button">Đã hiểu</ui-button>
   </aside>

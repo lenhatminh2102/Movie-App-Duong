@@ -43,3 +43,12 @@ export function iconSprite() {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" class="icon-definitions" aria-hidden="true">${symbols.join('')}</svg>`;
 }
+
+export function brandIcon() {
+  return renderToStaticMarkup(
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="17" fill="#d8bdff" />
+      <UIIcon as={Play} x={16} y={15} size={34} fill="#24113c" color="#24113c" />
+    </svg>
+  );
+}

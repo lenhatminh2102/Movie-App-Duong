@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
           web.postDelayed(() -> web.loadUrl(APP_URL), 3000);
         } else {
           new AlertDialog.Builder(MainActivity.this)
-            .setTitle("Không kết nối được VietStream")
+            .setTitle("Không kết nối được CPMV Play")
             .setMessage("Kiểm tra mạng rồi thử lại.")
             .setPositiveButton("Thử lại", (dialog, which) -> {
               retryCount = 0;

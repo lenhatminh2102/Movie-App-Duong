@@ -23,9 +23,10 @@ buildSync({
   resolveExtensions: ['.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.json']
 });
 
-const { compileControls, iconSprite } = require(primitives);
+const { compileControls, iconSprite, brandIcon } = require(primitives);
 const html = readFileSync(source('mobile-app.html'), 'utf8');
 writeFileSync(path.join(output, 'mobile-app.html'), compileControls(html.replace('<!-- ui-icons -->', iconSprite())));
 writeFileSync(path.join(output, 'mobile-app.js'), compileControls(readFileSync(source('mobile-app.js'), 'utf8')));
 copyFileSync(source('mobile-app.css'), path.join(output, 'mobile-app.css'));
-console.log('Built VietStream web UI with Gluestack Button, Pressable and Icon.');
+writeFileSync(path.join(output, 'favicon.svg'), brandIcon());
+console.log('Built CPMV Play web UI with Gluestack Button, Pressable and Icon.');
