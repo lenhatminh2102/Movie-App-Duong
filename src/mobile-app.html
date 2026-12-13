@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c0b12">
+  <meta name="theme-color" content="#110f17">
   <title>LNM Play</title>
   <link rel="manifest" href="/pwa/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/lnm-180.png">
@@ -20,16 +20,17 @@
 </head>
 <body>
   <!-- ui-icons -->
+  <a class="skip-link" href="#app-content">Đến nội dung chính</a>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#home" aria-label="LNM Play · Trang chủ">
         <img class="brand-mark" src="/favicon.svg" width="38" height="38" alt="">
-        <span>LNM <span class="brand-accent">Play</span></span>
+        <span>LNM Play</span>
       </a>
       <nav class="desktop-nav" aria-label="Điều hướng chính">
         <ui-pressable data-view="home">Khám phá</ui-pressable>
         <ui-pressable data-view="new">Phim mới</ui-pressable>
-        <ui-pressable data-view="search">Tìm kiếm</ui-pressable>
+        <ui-pressable data-view="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>Tìm kiếm</ui-pressable>
         <ui-pressable data-view="library">Tủ phim</ui-pressable>
         <ui-pressable data-action="more" aria-haspopup="dialog">Thêm</ui-pressable>
       </nav>
@@ -40,7 +41,7 @@
       </div>
     </div>
   </header>
-  <main id="app-content"></main>
+  <main id="app-content" tabindex="-1"></main>
   <nav class="bottom-nav" aria-label="Điều hướng chính">
     <ui-pressable data-view="home"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></span>Khám phá</ui-pressable>
     <ui-pressable data-view="new"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#icon-new"/></svg></span>Phim mới</ui-pressable>
@@ -50,7 +51,7 @@
   </nav>
   <dialog class="more-dialog" id="more-dialog" aria-labelledby="more-title">
     <div class="more-heading">
-      <h2 id="more-title">Danh mục</h2>
+      <h2 id="more-title">Thêm</h2>
       <ui-pressable class="icon-button" type="button" data-action="close-more" aria-label="Đóng"><svg class="icon" aria-hidden="true"><use href="#icon-clear"/></svg></ui-pressable>
     </div>
     <nav class="more-tabs" aria-label="Danh mục khác">
@@ -79,9 +80,10 @@
     <p id="backup-status" role="status" hidden></p>
   </dialog>
   <aside class="install-tip" id="install-tip" aria-labelledby="install-title" hidden>
-    <strong id="install-title">Cài LNM Play</strong>
+    <div class="more-heading"><h2 id="install-title">Cài LNM Play</h2>
+      <ui-button class="icon-button" id="install-close" type="button" aria-label="Đóng hướng dẫn cài ứng dụng"><svg class="icon" aria-hidden="true"><use href="#icon-clear"/></svg></ui-button>
+    </div>
     <p id="install-guide"></p>
-    <ui-button class="secondary" id="install-close" type="button">Đã hiểu</ui-button>
   </aside>
 </body>
 </html>

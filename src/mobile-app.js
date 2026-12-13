@@ -247,7 +247,12 @@ async function copyBackup() {
   }
 }
 const status = message => { app.innerHTML = loading(message); };
-const error = (e) => { app.innerHTML = `<div class="page"><h1 class="page-title">Không tải được nội dung</h1><p class="notice">${escapeHtml(e.message)}</p><ui-button class="primary" data-action="home">Thử lại</ui-button></div>`; };
+const error = () => {
+  app.innerHTML = `<div class="page"><div class="empty" role="alert">
+    <h1>Không tải được nội dung</h1><p>Kiểm tra kết nối rồi quay lại để thử mở phim.</p>
+    <ui-button class="secondary" data-action="back">${icon('back')}Quay lại</ui-button>
+  </div></div>`;
+};
 
 // 1. Chống tắt màn hình khi đang phát video
 async function requestWakeLock() {
@@ -274,7 +279,6 @@ function releaseWakeLock() {
 }
 
 function setView(view, push = true) {
-  clearTimeout(state.carouselTimer);
   state.stopVoice?.();
   if (state.view === 'player') {
     state.stopSource?.();
@@ -434,7 +438,13 @@ async function home(push = true) {
     return;
   }
   const films = [...new Map(state.items.map(film => [film.id, film])).values()].slice(0, 5);
-  app.innerHTML = `<section id="featured" aria-label="Phim nổi bật"><div class="featured-slide" id="featured-slide"></div>
+  app.innerHTML = `<section class="featured" id="featured" aria-label="Phim nổi bật">
+      <div class="featured-slide" id="featured-slide"></div>
+      ${films.length > 1 ? `<div class="featured-controls" role="group" aria-label="Chuyển phim nổi bật">
+        <ui-button class="icon-button" data-step="-1" aria-label="Phim nổi bật trước">${icon('prev')}</ui-button>
+        <span class="featured-position" aria-live="polite"></span>
+        <ui-button class="icon-button" data-step="1" aria-label="Phim nổi bật tiếp theo">${icon('next')}</ui-button>
+      </div>` : ''}
     </section>
     ${movieRail('latest','Phim mới cập nhật',featured)}
     ${movieRail('movies','Phim lẻ',other)}
@@ -449,7 +459,7 @@ function heroMarkup(hero) {
     <div class="hero">
       ${artwork ? `<img class="hero-image" src="${escapeHtml(artwork)}" alt="" fetchpriority="high">` : ''}
       <div class="hero-content">
-        <div class="eyebrow">Phim nổi bật</div>
+        <div class="feature-label">Phim nổi bật</div>
         <h1>${escapeHtml(hero.name)}</h1>
         <div class="meta-line">
           <span class="meta-tag">${hero.type === 'series' ? 'Phim bộ' : 'Phim lẻ'}</span>
@@ -468,23 +478,18 @@ function heroMarkup(hero) {
 function setupCarousel(films) {
   const carousel = document.getElementById('featured');
   const slide = carousel.querySelector('.featured-slide');
+  const position = carousel.querySelector('.featured-position');
   let index = 0;
   function show(next) {
     index = (next + films.length) % films.length;
     slide.innerHTML = heroMarkup(films[index]);
-  }
-  function schedule() {
-    clearTimeout(state.carouselTimer);
-    if (films.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    state.carouselTimer = setTimeout(() => {
-      if (!carousel.isConnected) return;
-      if (!document.hidden && !slide.matches(':focus-within')) show(index + 1);
-      schedule();
-    }, 6000);
+    if (position) position.textContent = `${index + 1} / ${films.length}`;
   }
   show(0);
   if (films.length === 1) return;
-  schedule();
+  carousel.querySelectorAll('[data-step]').forEach(button => {
+    button.addEventListener('click', () => show(index + Number(button.dataset.step)));
+  });
   let start;
   slide.addEventListener('touchstart', event => { start = event.changedTouches[0]; }, {passive:true});
   slide.addEventListener('touchend', event => {
@@ -493,7 +498,6 @@ function setupCarousel(films) {
     const dx = end.clientX - start.clientX;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(end.clientY - start.clientY)) {
       show(index + (dx < 0 ? 1 : -1));
-      schedule();
     }
     start = null;
   }, {passive:true});
@@ -524,7 +528,11 @@ async function series(push = true) {
 function library(push = true) {
   setView('library', push);
   const items = saved();
-  app.innerHTML = `<div class="page"><h1 class="page-title">Tủ phim</h1><p class="page-subtitle">${items.length ? `${items.length} phim đã lưu` : 'Phim lưu trên thiết bị này.'}</p>${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : `<div class="empty">${icon('bookmark')}<p>Tủ phim còn trống. Mở chi tiết phim và chọn “Lưu vào tủ phim”.</p><ui-button class="primary" data-action="home">Khám phá phim</ui-button></div>`}</div>`;
+  app.innerHTML = `<div class="page">
+    <div class="page-heading"><h1 class="page-title">Tủ phim</h1>
+      <ui-button class="secondary" data-view="watched">${icon('history')}Đã xem</ui-button></div>
+    ${items.length ? `<p class="page-subtitle">${items.length} phim đã lưu</p><div class="grid">${items.map(card).join('')}</div>` : `<div class="empty tab-grid">${icon('bookmark')}<p>Tủ phim còn trống. Mở chi tiết phim và chọn “Lưu vào tủ phim”.</p><ui-button class="primary" data-action="home">Khám phá phim</ui-button></div>`}
+  </div>`;
 }
 
 async function cinema(push = true) {
@@ -553,15 +561,21 @@ async function watched(push = true) {
   }));
   if (request !== state.viewRequest) return;
   state.items = movies.filter(movie => movie?.id);
-  app.innerHTML = `<div class="page"><h1 class="page-title">Đã xem</h1>
-    ${state.items.length ? `<div class="grid tab-grid">${state.items.map(card).join('')}</div>` : '<p class="empty">Chưa có phim trong lịch sử xem.</p>'}</div>`;
+  app.innerHTML = `<div class="page">
+    <div class="page-heading"><h1 class="page-title">Đã xem</h1>
+      <ui-button class="secondary" data-view="library">${icon('bookmark')}Tủ phim</ui-button></div>
+    ${state.items.length ? `<div class="grid tab-grid">${state.items.map(movie => `<div class="history-card">
+      ${card(movie)}
+      <ui-button class="secondary" data-action="resume" data-id="${escapeHtml(movie.id)}" data-type="${escapeHtml(movie.type || 'movie')}" aria-label="Xem tiếp ${escapeHtml(movie.name)}">${icon('play')}Xem tiếp</ui-button>
+    </div>`).join('')}</div>` : '<p class="empty tab-grid">Chưa có phim trong lịch sử xem.</p>'}
+  </div>`;
 }
 
 function search(push = true) {
   setView('search', push);
   const prevQuery = state.searchQuery || '';
   app.innerHTML = `
-    <div class="page">
+    <div class="page search-page">
       <h1 class="page-title">Tìm kiếm</h1>
       <div class="search-control">
         ${icon('search')}
@@ -695,12 +709,12 @@ async function runSearch(query) {
   ];
   
   const actorSearch = api(`/api/actor-search?q=${encodeURIComponent(query)}`)
-    .then(result => result.metas || []).catch(() => []);
+    .then(result => result.metas || []).catch(() => null);
   const results = await Promise.all(configs.map(async ([type, id]) => {
     try {
       return (await api(`/catalog/${type}/${id}/search=${encodeURIComponent(query)}.json`)).metas || [];
     } catch {
-      return [];
+      return null;
     }
   }));
 
@@ -720,14 +734,19 @@ async function runSearch(query) {
     state.searchResults = items;
     const knownIds = new Set(state.items.map(item => item.id));
     state.items.push(...items.filter(item => !knownIds.has(item.id)));
-    output.innerHTML = items.length ? searchResults(items) : '<div class="empty">Không tìm thấy phim phù hợp. Hãy thử tên phim hoặc diễn viên khác.</div>';
+    output.innerHTML = items.length ? searchResults(items) : '<div class="empty" role="status">Không tìm thấy phim phù hợp. Hãy thử tên phim hoặc diễn viên khác.</div>';
   }
 
   if (!isCurrent()) return;
-  const titles = results.flat();
+  const titles = results.flatMap(result => result || []);
   if (titles.length) showResults(titles, false);
-  const actors = await actorSearch;
+  const actorResults = await actorSearch;
   if (!isCurrent()) return;
+  if (!actorResults && results.every(result => result === null)) {
+    output.innerHTML = '<div class="empty" role="alert">Không thể tìm kiếm lúc này. Kiểm tra kết nối rồi thử lại.</div>';
+    return;
+  }
+  const actors = actorResults || [];
   if (actors.some(item => !titles.some(title => title.id === item.id)) || !titles.length) {
     showResults([...titles, ...actors], true);
   } else {
@@ -735,7 +754,7 @@ async function runSearch(query) {
   }
 }
 
-async function detail(type, id, push = true) {
+async function detail(type, id, push = true, resume = false) {
   const request = setView('detail', push);
   status('Đang tải chi tiết phim...');
   try {
@@ -746,6 +765,12 @@ async function detail(type, id, push = true) {
     state.audioModes = [];
     state.selectedAudio = '';
     state.lastDetail = { type: m.type, id };
+    const previous = resume ? watchedEpisode() : null;
+    if (typeof previous?.id === 'string' && (previous.id === m.id || previous.id.startsWith(`${m.id}:`))) {
+      state.selectedAudio = readStored(`vietstream-audio:${m.id}`, null)?.audio || '';
+      await streams(previous.id, false, true);
+      return;
+    }
     const showEpisodes = hasEpisodePicker(m);
     const inLibrary = saved().some(x => x.id === m.id);
     const cast = Array.isArray(m.cast) ? [...new Set(m.cast.filter(name => typeof name === 'string').map(name => name.trim()).filter(Boolean))] : [];
@@ -753,9 +778,11 @@ async function detail(type, id, push = true) {
       <div class="page detail-page">
         <ui-button class="back" data-action="back">${icon('back')}Quay lại</ui-button>
         <div class="detail">
-          ${m.poster || m.background ? `<img class="detail-poster" src="${escapeHtml(m.poster || m.background)}" alt="">` : '<div class="detail-poster"></div>'}
+          <div class="detail-poster poster-frame">
+            ${m.poster || m.background ? `<img class="poster" src="${escapeHtml(m.poster || m.background)}" alt="">` : ''}
+          </div>
           <div class="detail-heading">
-            <div class="eyebrow">${m.type === 'series' ? 'Phim bộ' : 'Phim lẻ'}</div>
+            <div class="meta-line"><span class="meta-tag">${m.type === 'series' ? 'Phim bộ' : 'Phim lẻ'}</span></div>
             <h1>${escapeHtml(m.name)}</h1>
             <div class="meta-line">
               ${m.releaseInfo || m.year ? `<span class="meta-tag">${escapeHtml(m.releaseInfo || m.year)}</span>` : ''}
@@ -766,22 +793,28 @@ async function detail(type, id, push = true) {
             <ui-button class="secondary" data-action="library-toggle" aria-pressed="${inLibrary}" data-id="${escapeHtml(m.id)}">${libraryLabel(inLibrary)}</ui-button>
           </div>
         </div>
-        <section id="audio-picker"></section>
-        ${m.description ? `<section class="synopsis">
-          <ui-pressable class="synopsis-toggle" data-action="disclosure" aria-expanded="false" aria-controls="synopsis-text">Nội dung ${icon('down')}</ui-pressable>
-          <p class="description" id="synopsis-text" hidden>${escapeHtml(m.description)}</p>
-        </section>` : ''}
-        ${cast.length ? `<section class="cast-list" aria-labelledby="cast-title">
-          <h2 id="cast-title">Diễn viên</h2>
-          <p class="description">${cast.map(escapeHtml).join(', ')}</p>
-        </section>` : ''}
-        ${showEpisodes ? '<section id="episode-browser"></section>' : ''}
+        <div class="detail-layout">
+          <div class="watch-options">
+            <section id="audio-picker"></section>
+            ${showEpisodes ? '<section id="episode-browser"></section>' : ''}
+          </div>
+          ${m.description || cast.length ? `<div class="film-information">
+            ${m.description ? `<section class="synopsis" aria-labelledby="synopsis-title">
+              <h2 id="synopsis-title">Nội dung</h2>
+              <p class="description">${escapeHtml(m.description)}</p>
+            </section>` : ''}
+            ${cast.length ? `<section class="cast-list" aria-labelledby="cast-title">
+              <h2 id="cast-title">Diễn viên</h2>
+              <p class="description">${cast.map(escapeHtml).join(', ')}</p>
+            </section>` : ''}
+          </div>` : ''}
+        </div>
       </div>
     `;
     if (showEpisodes) renderEpisodes();
     prepareAudioPicker(m);
-  } catch (e) {
-    if (request === state.viewRequest) error(e);
+  } catch {
+    if (request === state.viewRequest) error();
   }
 }
 
@@ -837,7 +870,7 @@ async function streams(id, push = true, autoPlay = false, knownSources) {
       return;
     }
     app.innerHTML = `
-      <div class="page">
+      <div class="page sources-page">
         <ui-button class="back" data-action="detail-back">${icon('back')}Chi tiết phim</ui-button>
         <h1 class="page-title">${escapeHtml(m.name)}</h1>
         <p class="page-subtitle">Chọn nguồn phát</p>
@@ -1257,6 +1290,10 @@ function toggleLibrary(id) {
   }
 }
 
+document.addEventListener('error', event => {
+  if (event.target.matches?.('img.poster, img.hero-image')) event.target.hidden = true;
+}, true);
+
 document.addEventListener('click', event => {
   const more = document.getElementById('more-dialog');
   const data = document.getElementById('data-dialog');
@@ -1278,6 +1315,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (action === 'detail') detail(type, id);
+  else if (action === 'resume') detail(type, id, true, true);
   else if (action === 'more') more.showModal();
   else if (action === 'close-more') more.close();
   else if (action === 'transfer') {
