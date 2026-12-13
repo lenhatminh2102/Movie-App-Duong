@@ -1,7 +1,7 @@
 'use strict';
 
 const BaseProvider = require('./base');
-const { getText, getJson, parseEpNum, detectAudio, cached, mapImageUrl } = require('../utils');
+const { getText, getJson, parseEpNum, detectAudio, cached, mapImageUrl, normTitle } = require('../utils');
 const { CONFIG } = require('../config');
 
 // Nguồn VnStream — cobephim.biz:
@@ -64,7 +64,14 @@ class VnstreamProvider extends BaseProvider {
 
   async listCatalog(kind, extra = {}) {
     const page = Math.max(1, Math.floor((parseInt(extra.skip, 10) || 0) / 20) + 1);
-    if (extra.search) return (await this.search(extra.search)).map((i) => this.toMeta(i));
+    if (extra.search) {
+      const query = normTitle(extra.search);
+      if (!query) return [];
+      const items = await this.search(extra.search);
+      return items
+        .filter(item => [item.name, item.originalName].some(name => ` ${normTitle(name)} `.includes(` ${query} `)))
+        .map(item => this.toMeta(item));
+    }
 
     if (kind === 'moi') {
       const data = await getJson(`${this.cfg.apiUrl}/movies/hot`, {
