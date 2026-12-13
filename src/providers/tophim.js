@@ -42,9 +42,16 @@ class TophimProvider extends BaseProvider {
         name: m.title,
         originalName: m.original_title,
         poster: m.poster_url || m.thumb_url || null,
-        year: m.year || null
+        year: m.year || null,
+        type: ['series', 'tv', 'tvshows'].includes(m.type || m.media_type) ? 'series' : 'movie'
       }));
     });
+  }
+
+  async listCatalog(kind, extra = {}) {
+    if (!extra.search) return [];
+    const items = await this.search(extra.search);
+    return (items || []).filter(item => item.slug).map(item => this.toMeta(item));
   }
 
   async detail(slug) {
