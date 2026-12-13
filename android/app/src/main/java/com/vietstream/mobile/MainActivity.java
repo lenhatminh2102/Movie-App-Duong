@@ -2,11 +2,14 @@ package com.vietstream.mobile;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -20,9 +23,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.ArrayList;
+import java.util.Collections;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-  private static final String APP_URL = "https://movie-app-vietstream.onrender.com/app";
+  private static final String APP_ORIGIN = "https://movie-app-vietstream.onrender.com";
+  private static final String APP_URL = APP_ORIGIN + "/app";
+  private static final int VOICE_SEARCH = 41;
   private FrameLayout root;
   private FrameLayout fullscreenContainer;
   private WebView web;
@@ -40,6 +52,61 @@ public class MainActivity extends Activity {
   private Runnable hideControlsRunnable;
 
   private int retryCount;
+  private JavaScriptReplyProxy voiceReply;
+  private String voiceRequest;
+
+  private void installVoiceSearch() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+    WebViewCompat.addWebMessageListener(web, "CPMVVoice", Collections.singleton(APP_ORIGIN),
+      (view, message, sourceOrigin, isMainFrame, reply) -> {
+        if (!isMainFrame || !APP_ORIGIN.equals(sourceOrigin.toString())
+            || message.getType() != WebMessageCompat.TYPE_STRING) return;
+        String id = message.getData();
+        if (id == null || !id.matches("[0-9]{1,10}")) return;
+        if (voiceReply != null) {
+          sendVoiceResult(reply, id, "", "Tìm kiếm bằng giọng nói đang mở.");
+          return;
+        }
+        Intent request = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+          .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+          .putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tên phim");
+        try {
+          voiceReply = reply;
+          voiceRequest = id;
+          startActivityForResult(request, VOICE_SEARCH);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+          finishVoiceSearch("", "Thiết bị chưa hỗ trợ nhận dạng giọng nói. Bạn có thể gõ tên phim.");
+        }
+      });
+  }
+
+  private void sendVoiceResult(JavaScriptReplyProxy reply, String id, String text, String error) {
+    reply.postMessage("{\"id\":" + JSONObject.quote(id) + ",\"text\":" + JSONObject.quote(text)
+      + ",\"error\":" + JSONObject.quote(error) + "}");
+  }
+
+  private void finishVoiceSearch(String text, String error) {
+    JavaScriptReplyProxy reply = voiceReply;
+    String id = voiceRequest;
+    voiceReply = null;
+    voiceRequest = null;
+    if (reply != null) sendVoiceResult(reply, id, text, error);
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode != VOICE_SEARCH) return;
+    ArrayList<String> results = resultCode == RESULT_OK && data != null
+      ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+    if (results != null && !results.isEmpty()) {
+      finishVoiceSearch(results.get(0), "");
+    } else {
+      finishVoiceSearch("", "");
+    }
+  }
 
   public final class PlayerBridge {
     @JavascriptInterface
@@ -86,6 +153,7 @@ public class MainActivity extends Activity {
     settings.setDisplayZoomControls(false);
 
     web.addJavascriptInterface(new PlayerBridge(), "VietStreamAndroid");
+    installVoiceSearch();
     web.setWebViewClient(new WebViewClient() {
       @Override
       public void onPageFinished(WebView view, String url) {

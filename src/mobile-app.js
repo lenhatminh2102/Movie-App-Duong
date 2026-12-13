@@ -34,8 +34,10 @@ function watchedEpisode() {
   return readStored('vietstream-progress', {})[state.current?.id];
 }
 function rememberEpisode(id) {
-  const entries = Object.entries(readStored('vietstream-progress', {})).filter(([key]) => key !== state.current.id).slice(-199);
-  writeStored('vietstream-progress', Object.fromEntries([...entries, [state.current.id, { id, updated: Date.now() }]]));
+  const { id: movieId, name, type, poster, background, releaseInfo, year } = state.current;
+  const entries = Object.entries(readStored('vietstream-progress', {})).filter(([key]) => key !== movieId).slice(-199);
+  const movie = { id: movieId, name, type, poster, background, releaseInfo, year };
+  writeStored('vietstream-progress', Object.fromEntries([...entries, [movieId, { id, movie, updated: Date.now() }]]));
 }
 
 function hasEpisodePicker(movie) {
@@ -193,7 +195,7 @@ function releaseWakeLock() {
 }
 
 function setView(view, push = true) {
-  clearInterval(state.carouselTimer);
+  state.stopVoice?.();
   if (state.view === 'player') {
     state.stopSource?.();
     state.stopSource = null;
@@ -220,6 +222,12 @@ function setView(view, push = true) {
     const active = button.dataset.view === state.activeTab;
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', view === state.activeTab ? 'page' : 'location');
+    else button.removeAttribute('aria-current');
+  });
+  const moreSelected = ['series', 'cinema', 'watched'].includes(state.activeTab);
+  document.querySelectorAll('nav [data-action="more"]').forEach(button => {
+    button.classList.toggle('active', moreSelected);
+    if (moreSelected) button.setAttribute('aria-current', 'location');
     else button.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
@@ -261,6 +269,10 @@ function goBack() {
     newest(false);
   } else if (prev.view === 'series') {
     series(false);
+  } else if (prev.view === 'cinema') {
+    cinema(false);
+  } else if (prev.view === 'watched') {
+    watched(false);
   } else if (prev.view === 'library') {
     library(false);
   } else if (prev.view === 'detail' && prev.lastDetail) {
@@ -271,6 +283,11 @@ function goBack() {
 }
 
 window.handleAndroidBack = function() {
+  const more = document.getElementById('more-dialog');
+  if (more?.open) {
+    more.close();
+    return true;
+  }
   if (state.view === 'home' && state.history.length === 0) {
     return false;
   }
@@ -332,8 +349,11 @@ async function home(push = true) {
     return;
   }
   const films = [...new Map(state.items.map(film => [film.id, film])).values()].slice(0, 5);
-  app.innerHTML = `<section id="featured" aria-label="Phim nổi bật"><div class="featured-slide"></div>
-    ${films.length > 1 ? `<div class="carousel-tools"><div class="carousel-dots">${films.map((film,i)=>`<ui-pressable type="button" data-slide="${i}" aria-label="${escapeHtml(film.name)}"></ui-pressable>`).join('')}</div><ui-pressable type="button" class="icon-button carousel-toggle" aria-label="Tạm dừng tự chuyển">${icon('pause')}</ui-pressable></div>` : ''}
+  app.innerHTML = `<section id="featured" aria-label="Phim nổi bật"><div class="featured-slide" id="featured-slide"></div>
+    ${films.length > 1 ? `<div class="featured-controls">
+      <ui-pressable type="button" class="icon-button" data-featured-step="-1" aria-controls="featured-slide" aria-label="Phim nổi bật trước">${icon('prev')}</ui-pressable>
+      <ui-pressable type="button" class="icon-button" data-featured-step="1" aria-controls="featured-slide" aria-label="Phim nổi bật tiếp theo">${icon('next')}</ui-pressable>
+    </div>` : ''}
     </section>
     ${movieRail('latest','Phim mới cập nhật',featured)}
     ${movieRail('movies','Phim lẻ',other)}
@@ -367,30 +387,16 @@ function heroMarkup(hero) {
 function setupCarousel(films) {
   const carousel = document.getElementById('featured');
   const slide = carousel.querySelector('.featured-slide');
-  const dots = [...carousel.querySelectorAll('[data-slide]')];
-  const toggle = carousel.querySelector('.carousel-toggle');
   let index = 0;
-  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function show(next) {
     index = (next + films.length) % films.length;
     slide.innerHTML = heroMarkup(films[index]);
-    dots.forEach((dot,i) => dot.setAttribute('aria-pressed', String(i === index)));
   }
   show(0);
-  if (!toggle) return;
-  function schedule() {
-    clearInterval(state.carouselTimer);
-    const label = paused ? 'Bật tự chuyển' : 'Tạm dừng tự chuyển';
-    toggle.setAttribute('aria-label', label);
-    toggle.title = label;
-    toggle.innerHTML = icon(paused ? 'play' : 'pause');
-    if (!paused) state.carouselTimer = setInterval(() => {
-      if (!document.hidden && !slide.matches(':focus-within') &&
-          !(window.matchMedia('(hover: hover)').matches && carousel.matches(':hover'))) show(index + 1);
-    }, 6000);
+  if (films.length === 1) return;
+  for (const button of carousel.querySelectorAll('[data-featured-step]')) {
+    button.onclick = () => show(index + Number(button.dataset.featuredStep));
   }
-  dots.forEach((dot,i) => dot.onclick = () => { show(i); schedule(); });
-  toggle.onclick = () => { paused = !paused; schedule(); };
   let start;
   slide.addEventListener('touchstart', event => { start = event.changedTouches[0]; }, {passive:true});
   slide.addEventListener('touchend', event => {
@@ -399,11 +405,9 @@ function setupCarousel(films) {
     const dx = end.clientX - start.clientX;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(end.clientY - start.clientY)) {
       show(index + (dx < 0 ? 1 : -1));
-      schedule();
     }
     start = null;
   }, {passive:true});
-  schedule();
 }
 
 async function newest(push = true) {
@@ -434,6 +438,36 @@ function library(push = true) {
   app.innerHTML = `<div class="page"><h1 class="page-title">Tủ phim</h1><p class="page-subtitle">${items.length ? `${items.length} phim đã lưu` : 'Phim lưu trên thiết bị này.'}</p>${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : `<div class="empty">${icon('bookmark')}<p>Tủ phim còn trống. Mở chi tiết phim và chọn “Lưu vào tủ phim”.</p><ui-button class="primary" data-action="home">Khám phá phim</ui-button></div>`}</div>`;
 }
 
+async function cinema(push = true) {
+  const request = setView('cinema', push);
+  status('Đang tải phim chiếu rạp…');
+  const items = await catalog('movie', 'kkphim-chieu-rap');
+  if (request !== state.viewRequest) return;
+  state.items = items;
+  app.innerHTML = `<div class="page"><h1 class="page-title">Chiếu rạp</h1>
+    ${items.length ? `<div class="grid tab-grid">${items.map(card).join('')}</div>` : '<p class="empty">Chưa tải được phim chiếu rạp.</p>'}</div>`;
+}
+
+async function watched(push = true) {
+  const request = setView('watched', push);
+  status('Đang tải lịch sử xem…');
+  const entries = Object.entries(readStored('vietstream-progress', {}))
+    .sort((a,b) => (b[1]?.updated || 0) - (a[1]?.updated || 0)).slice(0, 20);
+  const movies = await Promise.all(entries.map(async ([id, progress]) => {
+    if (progress?.movie?.name) return progress.movie;
+    try {
+      const { meta } = await api(`/meta/movie/${encodeURIComponent(id)}.json?web=1`);
+      return meta;
+    } catch {
+      return null;
+    }
+  }));
+  if (request !== state.viewRequest) return;
+  state.items = movies.filter(movie => movie?.id);
+  app.innerHTML = `<div class="page"><h1 class="page-title">Đã xem</h1>
+    ${state.items.length ? `<div class="grid tab-grid">${state.items.map(card).join('')}</div>` : '<p class="empty">Chưa có phim trong lịch sử xem.</p>'}</div>`;
+}
+
 function search(push = true) {
   setView('search', push);
   const prevQuery = state.searchQuery || '';
@@ -444,13 +478,14 @@ function search(push = true) {
         ${icon('search')}
         <input type="search" class="search-input" id="search-box" aria-label="Tên phim" placeholder="Nhập tên phim…" autocomplete="off" value="${escapeHtml(prevQuery)}">
         <ui-pressable type="button" class="icon-button clear-search" data-action="search-clear" aria-label="Xóa tìm kiếm">${icon('clear')}</ui-pressable>
+        <ui-pressable type="button" class="icon-button voice-button" data-action="voice-search" aria-label="Tìm phim bằng giọng nói" aria-pressed="false">${icon('mic')}</ui-pressable>
       </div>
+      <p class="voice-status" id="voice-status" role="status" hidden></p>
       <div id="search-results"></div>
     </div>
   `;
   const input = document.getElementById('search-box');
   const output = document.getElementById('search-results');
-  output.innerHTML = searchPrompt;
 
   if (state.searchResults.length && state.searchResultQuery === prevQuery.trim()) {
     output.innerHTML = searchResults(state.searchResults);
@@ -459,6 +494,8 @@ function search(push = true) {
 
   let timer;
   input.oninput = () => {
+    state.stopVoice?.();
+    document.getElementById('voice-status').hidden = true;
     state.searchQuery = input.value;
     writeStored('vietstream-search', input.value);
     clearTimeout(timer);
@@ -466,10 +503,82 @@ function search(push = true) {
       if (input.isConnected) runSearch(input.value.trim());
     }, 300);
   };
-  input.focus();
 }
 
-const searchPrompt = `<div class="empty">${icon('search')}<p>Nhập tên tiếng Việt hoặc tên gốc của phim.</p></div>`;
+function startVoiceSearch(button) {
+  if (state.stopVoice) {
+    state.stopVoice();
+    return;
+  }
+  const input = document.getElementById('search-box');
+  const status = document.getElementById('voice-status');
+  const bridge = window.CPMVVoice;
+  const Speech = !window.VietStreamAndroid && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  function message(text) {
+    status.textContent = text;
+    status.hidden = !text;
+  }
+  if (!bridge && !Speech) {
+    message('Bạn có thể đọc tên phim bằng mic trên bàn phím hoặc mở CPMV Play bằng Chrome.');
+    input.focus();
+    return;
+  }
+
+  let cancel;
+  let timeout;
+  function finish(text, feedback = '') {
+    if (state.stopVoice !== stop) return;
+    state.stopVoice = null;
+    clearTimeout(timeout);
+    if (bridge) bridge.onmessage = null;
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', 'Tìm phim bằng giọng nói');
+    button.innerHTML = icon('mic');
+    message(feedback);
+    if (!text?.trim() || !input.isConnected) return;
+    input.value = text.trim();
+    input.oninput();
+  }
+  function stop() {
+    finish('');
+    cancel?.();
+  }
+  state.stopVoice = stop;
+  button.setAttribute('aria-pressed', 'true');
+  button.setAttribute('aria-label', 'Dừng nghe');
+  button.innerHTML = icon('stop');
+  message('Đang nghe…');
+  timeout = setTimeout(() => {
+    finish('', 'Chưa nghe được tên phim. Hãy thử lại.');
+    cancel?.();
+  }, 30000);
+
+  try {
+    if (bridge) {
+      const id = String(state.voiceId = (state.voiceId || 0) + 1);
+      bridge.onmessage = event => {
+        const result = JSON.parse(event.data);
+        if (result.id === id) finish(result.text, result.error);
+      };
+      bridge.postMessage(id);
+      return;
+    }
+    const speaker = new Speech();
+    speaker.lang = 'vi-VN';
+    speaker.continuous = false;
+    speaker.interimResults = false;
+    speaker.onresult = event => finish(event.results[event.resultIndex || 0]?.[0]?.transcript);
+    speaker.onend = () => finish('', 'Chưa nghe được tên phim. Hãy thử lại.');
+    speaker.onerror = event => finish('', ['not-allowed', 'service-not-allowed'].includes(event.error)
+      ? 'Hãy cho phép trình duyệt dùng mic rồi thử lại.'
+      : 'Chưa nhận được giọng nói. Hãy thử lại hoặc gõ tên phim.');
+    cancel = () => speaker.abort();
+    speaker.start();
+  } catch {
+    finish('', 'Mic chưa sẵn sàng. Bạn có thể gõ tên phim.');
+  }
+}
+
 const searchResults = items => `<p class="search-count" role="status">${items.length} kết quả</p><div class="grid">${items.map(card).join('')}</div>`;
 
 async function runSearch(query) {
@@ -479,7 +588,7 @@ async function runSearch(query) {
   if (!output) return;
   if (!query) {
     state.searchResults = [];
-    output.innerHTML = searchPrompt;
+    output.innerHTML = '';
     return;
   }
   output.innerHTML = loading('Đang tìm phim…');
@@ -1035,15 +1144,24 @@ function toggleLibrary(id) {
 }
 
 document.addEventListener('click', event => {
+  const more = document.getElementById('more-dialog');
+  if (event.target === more) {
+    more.close();
+    return;
+  }
   const button = event.target.closest('[data-action],[data-view]');
   if (!button) return;
   const { action, view, id, type, index } = button.dataset;
   if (view) {
     event.preventDefault();
-    ({ home, new: newest, series, search, library })[view]();
+    if (more?.open) more.close();
+    ({ home, new: newest, series, cinema, watched, search, library })[view]();
     return;
   }
   if (action === 'detail') detail(type, id);
+  else if (action === 'more') more.showModal();
+  else if (action === 'close-more') more.close();
+  else if (action === 'voice-search') startVoiceSearch(button);
   else if (action === 'audio-pick') selectAudio(button.dataset.mode);
   else if (action === 'rail') {
     const rail = document.getElementById(id)?.querySelector('.rail');

@@ -5,7 +5,7 @@ import { createPressable } from '@gluestack-ui/pressable';
 import { UIIcon } from '@gluestack-ui/icon/lib/index.web.jsx';
 import {
   ArrowLeft, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard,
-  Download, Flame, House, Lock, LockOpen, Pause, Play, Radio, Search, Volume2, X
+  Clock3, Download, Ellipsis, Flame, House, Lock, LockOpen, Mic, Play, Radio, Search, Square, Ticket, Volume2, X
 } from 'lucide-react';
 
 // Existing WebView navigation uses native click and submit events. Map Gluestack's
@@ -33,7 +33,8 @@ export function iconSprite() {
   const icons = {
     play: Play, home: House, new: Flame, series: Clapperboard, search: Search,
     bookmark: Bookmark, check: Check, back: ArrowLeft, next: ChevronRight, prev: ChevronLeft,
-    down: ChevronDown, pause: Pause, install: Download, lock: Lock, unlock: LockOpen, audio: Volume2, source: Radio, clear: X
+    down: ChevronDown, install: Download, lock: Lock, unlock: LockOpen, audio: Volume2, source: Radio, clear: X,
+    mic: Mic, stop: Square, more: Ellipsis, history: Clock3, ticket: Ticket
   };
   const symbols = Object.entries(icons).map(([name, Icon]) => {
     const svg = renderToStaticMarkup(<UIIcon as={Icon} size={24} />);
@@ -44,11 +45,15 @@ export function iconSprite() {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="icon-definitions" aria-hidden="true">${symbols.join('')}</svg>`;
 }
 
-export function brandIcon() {
+export function brandIcon({ maskable = false } = {}) {
   return renderToStaticMarkup(
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <rect width="64" height="64" rx="17" fill="#d8bdff" />
-      <UIIcon as={Play} x={16} y={15} size={34} fill="#24113c" color="#24113c" />
+      <defs><linearGradient id="cpmv" x2="1" y2="1">
+        <stop stopColor="#4e276c" /><stop offset="1" stopColor="#1c1029" />
+      </linearGradient></defs>
+      <rect width="64" height="64" rx={maskable ? 0 : 16} fill="url(#cpmv)" />
+      <path d="M43 20 C33 11 17 18 17 32 C17 46 33 53 43 44" fill="none" stroke="#d8bdff" strokeWidth="5" strokeLinecap="round" />
+      <path d="M33 23 L48 32 L33 41 Z" fill="#fcf5ff" stroke="#fcf5ff" strokeWidth="1.75" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -17,6 +17,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use('/pwa', express.static(path.join(web, 'pwa')));
 app.use('/pwa', express.static(path.join(__dirname, 'public/pwa')));
 app.get('/sw.js', (req, res) => {
   res.set('Cache-Control', 'no-cache');

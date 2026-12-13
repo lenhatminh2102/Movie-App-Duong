@@ -42,6 +42,76 @@ test('search text survives state recreation including clearing', () => {
   assert.equal(f.run(`readStored('vietstream-search', 'fallback')`), '');
 });
 
+test('voice search requests Vietnamese speech and submits the transcript as a movie query', () => {
+  const f = fixture();
+  let recognition;
+  f.context.window.SpeechRecognition = class {
+    constructor() { recognition = this; }
+    start() {}
+    abort() {}
+  };
+  f.run(`search(false);
+    input = document.getElementById('search-box');
+    input.isConnected = true;
+    submitted = null;
+    input.oninput = () => { submitted = input.value; };
+    startVoiceSearch(document.getElementById('voice-button'));`);
+  assert.equal(recognition.lang, 'vi-VN');
+  recognition.onresult({results:[[{transcript:' Conan '}]]});
+  assert.equal(f.run('submitted'), 'Conan');
+  assert.equal(f.run('state.stopVoice'), null);
+  assert.doesNotMatch(f.elements.get('app-content').innerHTML, /Nhập tên tiếng Việt hoặc tên gốc/);
+});
+
+test('leaving search aborts speech and ignores a late result', () => {
+  const f = fixture();
+  let recognition;
+  let aborted = false;
+  f.context.window.webkitSpeechRecognition = class {
+    constructor() { recognition = this; }
+    start() {}
+    abort() { aborted = true; }
+  };
+  f.run(`search(false);
+    input = document.getElementById('search-box'); input.isConnected = true;
+    submitted = false; input.oninput = () => { submitted = true; };
+    startVoiceSearch(document.getElementById('voice-button'));
+    setView('home');`);
+  recognition.onresult({results:[[{transcript:'Phim khác'}]]});
+  assert.equal(aborted, true);
+  assert.equal(f.run('submitted'), false);
+});
+
+test('Android voice bridge replies to the matching request', () => {
+  const f = fixture();
+  let requestId;
+  const bridge = { postMessage(id) { requestId = id; }, onmessage: null };
+  f.context.window.CPMVVoice = bridge;
+  f.context.window.VietStreamAndroid = {};
+  f.run(`search(false);
+    input = document.getElementById('search-box'); input.isConnected = true;
+    submitted = ''; input.oninput = () => { submitted = input.value; };
+    startVoiceSearch(document.getElementById('voice-button'));`);
+  bridge.onmessage({ data: JSON.stringify({id:'unknown',text:'Không dùng'}) });
+  assert.equal(f.run('submitted'), '');
+  bridge.onmessage({ data: JSON.stringify({id:requestId,text:'Người Nhện'}) });
+  assert.equal(f.run('submitted'), 'Người Nhện');
+  assert.equal(bridge.onmessage, null);
+});
+
+test('watched history works with existing episode records and displays newly played films', async () => {
+  const f = fixture();
+  f.context.fetch = async path => {
+    assert.match(path, /meta\/movie\/old/);
+    return {ok:true,json:async()=>({meta:{id:'old',name:'Phim cũ',type:'movie'}})};
+  };
+  f.run(`writeStored('vietstream-progress', {old:{id:'old',updated:1}});
+    state.current={id:'new',name:'Phim mới',type:'movie'};
+    rememberEpisode('new');`);
+  await f.run('watched(false)');
+  assert.match(f.elements.get('app-content').innerHTML, /Phim mới[\s\S]*Phim cũ/);
+});
+
 test('mode must be selected before episodes become available; only selected version episodes appear', async () => {
   const f = fixture();
   f.run(`state.view='detail'; state.current={id:'show',type:'series',videos:[{id:'ep1'},{id:'ep2'}],audioVersions:[{name:'Vietsub',videos:[{id:'ep1'},{id:'ep2'}]},{name:'Lồng tiếng',videos:[{id:'ep1'}]}]}; state.audioModes=[]; state.selectedAudio='';`);
