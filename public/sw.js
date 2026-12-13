@@ -1,4 +1,4 @@
-const CACHE = 'vietstream-shell-v3';
+const CACHE = 'vietstream-shell-v4';
 const SHELL = ['/app', '/mobile-app.css', '/mobile-app.js', '/pwa/install.js'];
 
 self.addEventListener('install', event => {

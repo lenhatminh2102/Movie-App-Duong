@@ -9,12 +9,22 @@
     "node": ">=18"
   },
   "scripts": {
+    "build": "node scripts/build-web.cjs",
+    "prestart": "npm run build",
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "npm run build && node --watch server.js"
   },
   "dependencies": {
+    "@gluestack-ui/button": "1.0.14",
+    "@gluestack-ui/icon": "0.1.27",
+    "@gluestack-ui/pressable": "0.1.23",
     "cors": "^2.8.5",
+    "esbuild": "0.28.2",
     "express": "^4.21.2",
-    "hls.js": "^1.6.15"
+    "hls.js": "^1.6.15",
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-native-web": "0.21.2"
   }
 }

@@ -23,11 +23,13 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run build
 
       - name: Check syntax
         run: |
           node --check server.js
           node --check src/mobile-app.js
+          node --check dist/web/mobile-app.js
           node --check src/hls-proxy.js
           node --check src/config.js
           node --check public/sw.js
@@ -38,9 +40,14 @@ jobs:
 
       - name: Verify web, addon and installation endpoints
         run: |
-          npm start > /tmp/vietstream-server.log 2>&1 &
+          node server.js > /tmp/vietstream-server.log 2>&1 &
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused http://localhost:7001/app -o /tmp/vietstream-app.html
           grep -F '/pwa/manifest.webmanifest' /tmp/vietstream-app.html
+          grep -q 'data-ui="pressable"' /tmp/vietstream-app.html
+          grep -q 'id="icon-audio"' /tmp/vietstream-app.html
+          ! grep -Eq '</?ui-(button|pressable)' /tmp/vietstream-app.html
+          grep -q 'data-ui="button"' dist/web/mobile-app.js
+          ! grep -Eq '</?ui-(button|pressable)' dist/web/mobile-app.js
           for path in /manifest.json /mobile-app.css /mobile-app.js /sw.js /pwa/install.js /pwa/manifest.webmanifest /pwa/icon-192.png /pwa/icon-512.png; do
             curl --fail --silent --show-error "http://localhost:7001$path" -o /dev/null
           done

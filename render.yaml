@@ -5,8 +5,8 @@ services:
     runtime: node
     plan: free
     region: singapore   # gần Việt Nam nhất; có thể đổi: oregon | frankfurt | ohio | virginia
-    buildCommand: npm ci
-    startCommand: npm start
+    buildCommand: npm ci && npm run build
+    startCommand: node server.js
     healthCheckPath: /manifest.json
     autoDeployTrigger: checksPass
     envVars:

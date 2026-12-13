@@ -7,6 +7,7 @@ const routes = require('./src/routes');
 const { CONFIG } = require('./src/config');
 
 const app = express();
+const web = path.join(__dirname, 'dist', 'web');
 app.disable('x-powered-by');
 app.use(cors({ origin: true }));
 // Revalidate the remotely served UI so installed WebViews receive web updates.
@@ -28,10 +29,10 @@ app.get('/download/VietStream.apk', (req, res) =>
 app.get('/download/VietStream-v1.2-debug.apk', (req, res) => res.redirect(302, '/download/VietStream.apk'));
 app.get('/download/VietStream-v1.3-debug.apk', (req, res) => res.redirect(302, '/download/VietStream.apk'));
 app.get('/download/VietStream-v1.4-debug.apk', (req, res) => res.redirect(302, '/download/VietStream.apk'));
-app.get('/mobile-app.css', (req, res) => res.sendFile(path.join(__dirname, 'src/mobile-app.css')));
-app.get('/mobile-app.js', (req, res) => res.sendFile(path.join(__dirname, 'src/mobile-app.js')));
+app.get('/mobile-app.css', (req, res) => res.sendFile(path.join(web, 'mobile-app.css')));
+app.get('/mobile-app.js', (req, res) => res.sendFile(path.join(web, 'mobile-app.js')));
 app.get('/', (req, res) => res.redirect('/app'));
-app.get(['/app', '/app/1'], (req, res) => res.sendFile(path.join(__dirname, 'src/mobile-app.html')));
+app.get(['/app', '/app/1'], (req, res) => res.sendFile(path.join(web, 'mobile-app.html')));
 app.use(routes);
 
 // bắt lỗi rẻ nhánh

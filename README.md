@@ -8,10 +8,12 @@ APK Android đã cài cũng tải giao diện từ cùng địa chỉ Render. C�
 
 ### GitHub Actions và Render
 
+Giao diện web dùng Button, Pressable và Icon từ gluestack-ui. Chạy **npm run build** để xuất HTML, JavaScript và CSS vào **dist/web**. Lệnh **npm start** tự build trước khi khởi động để tiện chạy tại máy.
+
 GitHub Actions chạy kiểm tra cú pháp, kiểm thử phát phim và kiểm tra các điểm truy cập web trên PR hoặc khi push lên **main**. Render tự triển khai nhánh **main** sau khi các kiểm tra GitHub thành công. Web Service và PWA dùng cùng máy chủ Node.js với API.
 
 - Dịch vụ quản lý qua Blueprint đọc **autoDeployTrigger: checksPass** từ **render.yaml**.
-- Với Web Service tạo thủ công, liên kết **vin371/Movie-App** nhánh **main** và đặt **Settings → Auto-Deploy → After CI Checks Pass**. Dùng build command **npm ci**, start command **npm start** và health check path **/manifest.json**.
+- Với Web Service tạo thủ công, liên kết **vin371/Movie-App** nhánh **main** và đặt **Settings → Auto-Deploy → After CI Checks Pass**. Dùng build command **npm ci && npm run build**, start command **node server.js** và health check path **/manifest.json**.
 
 Phần API/addon ban đầu dựa trên dự án `henryhnguy/vietstream-nuvio-addon`; giao diện web và phần Android được bổ sung trong repo này.
 
