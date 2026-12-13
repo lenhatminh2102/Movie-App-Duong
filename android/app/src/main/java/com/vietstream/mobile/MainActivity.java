@@ -1,15 +1,19 @@
 package com.vietstream.mobile;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -35,6 +39,7 @@ public class MainActivity extends Activity {
   private static final String APP_ORIGIN = "https://movie-app-vietstream.onrender.com";
   private static final String APP_URL = APP_ORIGIN + "/app";
   private static final int VOICE_SEARCH = 41;
+  private static final int VOICE_PERMISSION = 42;
   private FrameLayout root;
   private FrameLayout fullscreenContainer;
   private WebView web;
@@ -54,6 +59,8 @@ public class MainActivity extends Activity {
   private int retryCount;
   private JavaScriptReplyProxy voiceReply;
   private String voiceRequest;
+  private String systemVoiceRequest;
+  private SpeechRecognizer recognizer;
 
   private void installVoiceSearch() {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
@@ -62,24 +69,93 @@ public class MainActivity extends Activity {
         if (!isMainFrame || !APP_ORIGIN.equals(sourceOrigin.toString())
             || message.getType() != WebMessageCompat.TYPE_STRING) return;
         String id = message.getData();
+        if (voiceRequest != null && ("cancel:" + voiceRequest).equals(id)) {
+          finishVoiceSearch("", "");
+          return;
+        }
         if (id == null || !id.matches("[0-9]{1,10}")) return;
-        if (voiceReply != null) {
+        if (voiceReply != null || systemVoiceRequest != null) {
           sendVoiceResult(reply, id, "", "Tìm kiếm bằng giọng nói đang mở.");
           return;
         }
-        Intent request = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-          .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-          .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
-          .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-          .putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tên phim");
-        try {
-          voiceReply = reply;
-          voiceRequest = id;
-          startActivityForResult(request, VOICE_SEARCH);
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-          finishVoiceSearch("", "Thiết bị chưa hỗ trợ nhận dạng giọng nói. Bạn có thể gõ tên phim.");
+        voiceReply = reply;
+        voiceRequest = id;
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+          openSystemVoiceSearch();
+        } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+          requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, VOICE_PERMISSION);
+        } else {
+          listenForMovie();
         }
       });
+  }
+
+  private Intent speechIntent() {
+    return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+      .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+      .putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tên phim");
+  }
+
+  private void openSystemVoiceSearch() {
+    systemVoiceRequest = voiceRequest;
+    try {
+      startActivityForResult(speechIntent(), VOICE_SEARCH);
+    } catch (ActivityNotFoundException | SecurityException ignored) {
+      systemVoiceRequest = null;
+      finishVoiceSearch("", "Thiết bị chưa có dịch vụ giọng nói. Bạn có thể dùng mic trên bàn phím.");
+    }
+  }
+
+  private void listenForMovie() {
+    final String id = voiceRequest;
+    try {
+      recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+      recognizer.setRecognitionListener(new RecognitionListener() {
+        @Override public void onReadyForSpeech(Bundle params) {
+          if (recognizer != null && id.equals(voiceRequest) && voiceReply != null) {
+            voiceReply.postMessage("{\"id\":" + JSONObject.quote(id) + ",\"listening\":true}");
+          }
+        }
+        @Override public void onResults(Bundle results) {
+          if (recognizer != null && id.equals(voiceRequest)) finishRecognizedWords(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
+        }
+        @Override public void onError(int error) {
+          if (recognizer == null || !id.equals(voiceRequest)) return;
+          if (error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER ||
+              error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
+            releaseRecognizer();
+            openSystemVoiceSearch();
+          } else {
+            finishVoiceSearch("", error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+              ? "Hãy bật quyền mic rồi thử lại."
+              : "Chưa nghe được tên phim. Hãy thử lại hoặc dùng mic trên bàn phím.");
+          }
+        }
+        @Override public void onBeginningOfSpeech() {}
+        @Override public void onRmsChanged(float rmsdB) {}
+        @Override public void onBufferReceived(byte[] buffer) {}
+        @Override public void onEndOfSpeech() {}
+        @Override public void onPartialResults(Bundle partialResults) {}
+        @Override public void onEvent(int eventType, Bundle params) {}
+      });
+      recognizer.startListening(speechIntent());
+    } catch (RuntimeException ignored) {
+      releaseRecognizer();
+      openSystemVoiceSearch();
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+    super.onRequestPermissionsResult(requestCode, permissions, results);
+    if (requestCode != VOICE_PERMISSION || voiceReply == null) return;
+    if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+      listenForMovie();
+    } else {
+      finishVoiceSearch("", "Hãy bật quyền mic cho CPMV Play rồi thử lại.");
+    }
   }
 
   private void sendVoiceResult(JavaScriptReplyProxy reply, String id, String text, String error) {
@@ -92,20 +168,43 @@ public class MainActivity extends Activity {
     String id = voiceRequest;
     voiceReply = null;
     voiceRequest = null;
+    releaseRecognizer();
     if (reply != null) sendVoiceResult(reply, id, text, error);
+  }
+
+  private void releaseRecognizer() {
+    SpeechRecognizer active = recognizer;
+    recognizer = null;
+    if (active != null) active.destroy();
+  }
+
+  private void finishRecognizedWords(ArrayList<String> results) {
+    if (results != null && !results.isEmpty() && results.get(0) != null && !results.get(0).trim().isEmpty()) {
+      finishVoiceSearch(results.get(0), "");
+    } else {
+      finishVoiceSearch("", "Chưa nghe được tên phim. Hãy thử lại.");
+    }
   }
 
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
     if (requestCode != VOICE_SEARCH) return;
+    String id = systemVoiceRequest;
+    systemVoiceRequest = null;
+    if (id == null || !id.equals(voiceRequest) || voiceReply == null) return;
     ArrayList<String> results = resultCode == RESULT_OK && data != null
       ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
-    if (results != null && !results.isEmpty()) {
-      finishVoiceSearch(results.get(0), "");
-    } else {
-      finishVoiceSearch("", "");
-    }
+    if (resultCode == RESULT_OK) finishRecognizedWords(results);
+    else finishVoiceSearch("", "");
+  }
+
+  @Override
+  protected void onDestroy() {
+    voiceReply = null;
+    voiceRequest = null;
+    releaseRecognizer();
+    super.onDestroy();
   }
 
   public final class PlayerBridge {

@@ -15,7 +15,8 @@ function fixture() {
     document: { getElementById(id) { return elements.get(id) || elements.set(id, element()).get(id); },
       createElement: element, querySelector: element, querySelectorAll: () => [], addEventListener() {} },
     window: { scrollTo() {} }, navigator: {}, console, setTimeout, clearTimeout, clearInterval,
-    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key) }
   });
   vm.runInContext(fs.readFileSync('src/mobile-app.js', 'utf8').replace(/home\(false\);\s*$/, ''), context);
   return { context, elements, run: code => vm.runInContext(code, context) };
@@ -94,9 +95,35 @@ test('Android voice bridge replies to the matching request', () => {
     startVoiceSearch(document.getElementById('voice-button'));`);
   bridge.onmessage({ data: JSON.stringify({id:'unknown',text:'Không dùng'}) });
   assert.equal(f.run('submitted'), '');
+  bridge.onmessage({ data: JSON.stringify({id:requestId,listening:true}) });
+  assert.equal(f.elements.get('voice-status').textContent, 'Đang nghe…');
   bridge.onmessage({ data: JSON.stringify({id:requestId,text:'Người Nhện'}) });
   assert.equal(f.run('submitted'), 'Người Nhện');
   assert.equal(bridge.onmessage, null);
+});
+
+test('Android voice control sends a cancel message to the native recognizer', () => {
+  const f = fixture();
+  const requests = [];
+  f.context.window.CPMVVoice = {postMessage: value => requests.push(value)};
+  f.run(`search(false); startVoiceSearch(document.getElementById('voice-button')); state.stopVoice();`);
+  assert.deepEqual(requests, ['1', 'cancel:1']);
+  assert.equal(f.run('state.stopVoice'), null);
+});
+
+test('migrates watched and saved films to a separate install without replacing newer progress', () => {
+  const old = fixture();
+  old.run(`writeStored('vietstream-library', [{id:'a',name:'Phim A',type:'series'}]);
+    writeStored('vietstream-progress', {a:{id:'a:1:3',updated:12}, b:{id:'b',updated:25}});`);
+  const next = fixture();
+  next.run(`writeStored('vietstream-library', [{id:'b',name:'Phim B',type:'movie'}]);
+    writeStored('vietstream-progress', {b:{id:'b:1:2',updated:30}});`);
+  next.context.code = old.run('createBackup()');
+  assert.equal(next.run('restoreBackup(code).movies'), 2);
+  assert.equal(next.run("readStored('vietstream-progress',{}).a.id"), 'a:1:3');
+  assert.equal(next.run("readStored('vietstream-progress',{}).b.id"), 'b:1:2');
+  assert.throws(() => next.run("restoreBackup('{invalid}')"), /không hợp lệ/);
+  assert.equal(next.run('saved().length'), 2);
 });
 
 test('watched history works with existing episode records and displays newly played films', async () => {

@@ -58,6 +58,20 @@
       <ui-pressable class="row-button" data-view="cinema"><svg class="icon" aria-hidden="true"><use href="#icon-ticket"/></svg>Chiếu rạp</ui-pressable>
       <ui-pressable class="row-button" data-view="watched"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>Đã xem</ui-pressable>
     </nav>
+    <ui-pressable class="row-button data-entry" data-action="transfer"><svg class="icon" aria-hidden="true"><use href="#icon-backup"/></svg>Sao lưu dữ liệu</ui-pressable>
+  </dialog>
+  <dialog class="more-dialog data-dialog" id="data-dialog" aria-labelledby="data-title">
+    <div class="more-heading">
+      <h2 id="data-title">Sao lưu dữ liệu</h2>
+      <ui-pressable class="icon-button" type="button" data-action="close-data" aria-label="Đóng"><svg class="icon" aria-hidden="true"><use href="#icon-clear"/></svg></ui-pressable>
+    </div>
+    <p>Sao chép dữ liệu ở app cũ. Mở mục này trong app mới, dán mã rồi chọn Khôi phục.</p>
+    <textarea id="backup-code" rows="5" aria-label="Mã sao lưu" placeholder="Mã sao lưu" autocomplete="off" spellcheck="false"></textarea>
+    <div class="actions">
+      <ui-button class="secondary" type="button" data-action="copy-data">Sao chép dữ liệu</ui-button>
+      <ui-button class="primary" type="button" data-action="restore-data">Khôi phục</ui-button>
+    </div>
+    <p id="backup-status" role="status" hidden></p>
   </dialog>
   <aside class="install-tip" id="install-tip" aria-labelledby="install-title" hidden>
     <strong id="install-title">Cài CPMV Play</strong>

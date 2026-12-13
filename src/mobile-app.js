@@ -167,6 +167,85 @@ function updateLibraryTab(items = saved()) {
   count.textContent = items.length > 99 ? '99+' : String(items.length);
   count.closest?.('button')?.setAttribute('aria-label', items.length ? `Tủ phim, ${items.length} phim đã lưu` : 'Tủ phim');
 }
+
+function backupMovie(movie) {
+  if (typeof movie?.id !== 'string' || !movie.id || movie.id.length > 300 ||
+      typeof movie.name !== 'string' || !movie.name.trim()) return null;
+  const image = value => typeof value === 'string' && /^https?:\/\//i.test(value) ? value.slice(0, 2048) : undefined;
+  return {
+    id: movie.id, name: movie.name.slice(0, 500), type: movie.type === 'series' ? 'series' : 'movie',
+    poster: image(movie.poster), background: image(movie.background),
+    releaseInfo: typeof movie.releaseInfo === 'string' ? movie.releaseInfo.slice(0, 500) : undefined,
+    year: typeof movie.year === 'number' ? movie.year : undefined
+  };
+}
+
+function backupEpisode(progress) {
+  if (typeof progress?.id !== 'string' || !progress.id || progress.id.length > 400) return null;
+  return {
+    id: progress.id, updated: Number.isFinite(progress.updated) ? progress.updated : 0,
+    movie: backupMovie(progress.movie) || undefined
+  };
+}
+
+function createBackup() {
+  return JSON.stringify({
+    format: 'cpmv-play-data-v1',
+    library: saved().map(backupMovie).filter(Boolean),
+    progress: Object.entries(readStored('vietstream-progress', {})).map(([id, item]) => [id, backupEpisode(item)])
+  });
+}
+
+function restoreBackup(text) {
+  if (text.length > 2000000) throw Error('Mã sao lưu quá dài.');
+  let backup;
+  try { backup = JSON.parse(text); } catch { throw Error('Mã sao lưu không hợp lệ.'); }
+  if (backup?.format !== 'cpmv-play-data-v1' || !Array.isArray(backup.library) || !Array.isArray(backup.progress)) {
+    throw Error('Mã sao lưu không hợp lệ.');
+  }
+  const movies = new Map(saved().map(movie => [movie.id, movie]));
+  for (const raw of backup.library) {
+    const movie = backupMovie(raw);
+    if (movie && !movies.has(movie.id)) movies.set(movie.id, movie);
+  }
+  const progress = new Map(Object.entries(readStored('vietstream-progress', {})));
+  for (const entry of backup.progress) {
+    if (!Array.isArray(entry)) continue;
+    const [id, raw] = entry;
+    const item = backupEpisode(raw);
+    if (typeof id !== 'string' || !id || id.length > 300 || !item || item.movie && item.movie.id !== id) continue;
+    if (!progress.has(id) || item.updated > (progress.get(id)?.updated || 0)) progress.set(id, item);
+  }
+  const library = [...movies.values()];
+  const history = [...progress].sort((a,b) => (b[1]?.updated || 0) - (a[1]?.updated || 0)).slice(0, 200);
+  const libraryKey = 'vietstream-library';
+  const oldLibrary = localStorage.getItem(libraryKey);
+  try {
+    localStorage.setItem(libraryKey, JSON.stringify(library));
+    localStorage.setItem('vietstream-progress', JSON.stringify(Object.fromEntries(history)));
+  } catch {
+    if (oldLibrary === null) localStorage.removeItem(libraryKey);
+    else localStorage.setItem(libraryKey, oldLibrary);
+    throw Error('Thiết bị không lưu được dữ liệu. Mã sao lưu vẫn có thể dùng lại.');
+  }
+  updateLibraryTab(library);
+  return { movies: library.length, watched: history.length };
+}
+
+async function copyBackup() {
+  const code = document.getElementById('backup-code');
+  const status = document.getElementById('backup-status');
+  code.value = createBackup();
+  status.hidden = false;
+  try {
+    await navigator.clipboard.writeText(code.value);
+    status.textContent = 'Đã sao chép dữ liệu.';
+  } catch {
+    code.focus();
+    code.select();
+    status.textContent = 'Hãy sao chép mã đang được chọn.';
+  }
+}
 const status = message => { app.innerHTML = loading(message); };
 const error = (e) => { app.innerHTML = `<div class="page"><h1 class="page-title">Không tải được nội dung</h1><p class="notice">${escapeHtml(e.message)}</p><ui-button class="primary" data-action="home">Thử lại</ui-button></div>`; };
 
@@ -195,6 +274,7 @@ function releaseWakeLock() {
 }
 
 function setView(view, push = true) {
+  clearTimeout(state.carouselTimer);
   state.stopVoice?.();
   if (state.view === 'player') {
     state.stopSource?.();
@@ -283,6 +363,11 @@ function goBack() {
 }
 
 window.handleAndroidBack = function() {
+  const transfer = document.getElementById('data-dialog');
+  if (transfer?.open) {
+    transfer.close();
+    return true;
+  }
   const more = document.getElementById('more-dialog');
   if (more?.open) {
     more.close();
@@ -350,10 +435,6 @@ async function home(push = true) {
   }
   const films = [...new Map(state.items.map(film => [film.id, film])).values()].slice(0, 5);
   app.innerHTML = `<section id="featured" aria-label="Phim nổi bật"><div class="featured-slide" id="featured-slide"></div>
-    ${films.length > 1 ? `<div class="featured-controls">
-      <ui-pressable type="button" class="icon-button" data-featured-step="-1" aria-controls="featured-slide" aria-label="Phim nổi bật trước">${icon('prev')}</ui-pressable>
-      <ui-pressable type="button" class="icon-button" data-featured-step="1" aria-controls="featured-slide" aria-label="Phim nổi bật tiếp theo">${icon('next')}</ui-pressable>
-    </div>` : ''}
     </section>
     ${movieRail('latest','Phim mới cập nhật',featured)}
     ${movieRail('movies','Phim lẻ',other)}
@@ -392,11 +473,18 @@ function setupCarousel(films) {
     index = (next + films.length) % films.length;
     slide.innerHTML = heroMarkup(films[index]);
   }
+  function schedule() {
+    clearTimeout(state.carouselTimer);
+    if (films.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    state.carouselTimer = setTimeout(() => {
+      if (!carousel.isConnected) return;
+      if (!document.hidden && !slide.matches(':focus-within')) show(index + 1);
+      schedule();
+    }, 6000);
+  }
   show(0);
   if (films.length === 1) return;
-  for (const button of carousel.querySelectorAll('[data-featured-step]')) {
-    button.onclick = () => show(index + Number(button.dataset.featuredStep));
-  }
+  schedule();
   let start;
   slide.addEventListener('touchstart', event => { start = event.changedTouches[0]; }, {passive:true});
   slide.addEventListener('touchend', event => {
@@ -405,6 +493,7 @@ function setupCarousel(films) {
     const dx = end.clientX - start.clientX;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(end.clientY - start.clientY)) {
       show(index + (dx < 0 ? 1 : -1));
+      schedule();
     }
     start = null;
   }, {passive:true});
@@ -547,19 +636,23 @@ function startVoiceSearch(button) {
   button.setAttribute('aria-pressed', 'true');
   button.setAttribute('aria-label', 'Dừng nghe');
   button.innerHTML = icon('stop');
-  message('Đang nghe…');
+  message(bridge ? 'Đang mở mic…' : 'Đang nghe…');
   timeout = setTimeout(() => {
     finish('', 'Chưa nghe được tên phim. Hãy thử lại.');
     cancel?.();
-  }, 30000);
+  }, bridge ? 60000 : 30000);
 
   try {
     if (bridge) {
       const id = String(state.voiceId = (state.voiceId || 0) + 1);
       bridge.onmessage = event => {
-        const result = JSON.parse(event.data);
-        if (result.id === id) finish(result.text, result.error);
+        let result;
+        try { result = JSON.parse(event.data); } catch { return; }
+        if (result?.id !== id) return;
+        if (result.listening) message('Đang nghe…');
+        else finish(result.text, result.error);
       };
+      cancel = () => bridge.postMessage(`cancel:${id}`);
       bridge.postMessage(id);
       return;
     }
@@ -1145,6 +1238,11 @@ function toggleLibrary(id) {
 
 document.addEventListener('click', event => {
   const more = document.getElementById('more-dialog');
+  const data = document.getElementById('data-dialog');
+  if (event.target === data) {
+    data.close();
+    return;
+  }
   if (event.target === more) {
     more.close();
     return;
@@ -1161,6 +1259,25 @@ document.addEventListener('click', event => {
   if (action === 'detail') detail(type, id);
   else if (action === 'more') more.showModal();
   else if (action === 'close-more') more.close();
+  else if (action === 'transfer') {
+    more.close();
+    document.getElementById('backup-status').hidden = true;
+    data.showModal();
+  }
+  else if (action === 'close-data') data.close();
+  else if (action === 'copy-data') copyBackup();
+  else if (action === 'restore-data') {
+    const status = document.getElementById('backup-status');
+    status.hidden = false;
+    try {
+      const counts = restoreBackup(document.getElementById('backup-code').value);
+      status.textContent = `Đã khôi phục. Tủ phim có ${counts.movies} phim, lịch sử có ${counts.watched} mục.`;
+      if (state.view === 'library') library(false);
+      else if (state.view === 'watched') watched(false);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
   else if (action === 'voice-search') startVoiceSearch(button);
   else if (action === 'audio-pick') selectAudio(button.dataset.mode);
   else if (action === 'rail') {

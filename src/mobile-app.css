@@ -578,16 +578,6 @@ button .icon { width: 18px; height: 18px; }
 
 .audio-direct { justify-self: stretch; min-height: 50px; }
 .audio-selected { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; color: var(--accent); }
-#featured { position: relative; }
-.featured-controls { position: absolute; z-index: 2; inset: 14px 14px auto auto; display: flex; gap: 6px; }
-.featured-controls .icon-button {
-  color: var(--ink);
-  width: 44px;
-  padding: 0;
-  border-color: #ffffff31;
-  background: #100d19e8;
-}
-.featured-controls .icon-button:hover { background: var(--raised); }
 .voice-button { flex: none; width: 44px; padding: 0; color: var(--accent); background: var(--accent-surface); }
 .voice-button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
 .voice-status { margin: -12px 0 20px; color: var(--muted); font-size: 13px; }
@@ -608,8 +598,19 @@ button .icon { width: 18px; height: 18px; }
 .more-tabs { display: grid; gap: 7px; }
 .more-tabs .row-button { justify-content: flex-start; min-height: 48px; }
 .more-tabs .row-button.active { background: var(--accent-surface); border-color: var(--accent); }
+.data-entry { width: 100%; min-height: 48px; justify-content: flex-start; margin-top: 7px; }
+.data-dialog p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.data-dialog textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
 @media (max-width: 720px) {
   .section-head .section-controls { display: none; }
   .more-dialog { inset: auto 0 calc(12px + env(safe-area-inset-bottom)); margin: auto; }
-  .featured-controls { inset: 9px 9px auto auto; }
 }
